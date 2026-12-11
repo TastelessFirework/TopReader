@@ -1,0 +1,99 @@
+# TopReader
+
+[中文](README.md) | **English**
+
+<img src="TopReader/Resources/AppIcon.png" alt="TopReader app icon" width="96">
+
+**A lightweight, local-only always-on-top file viewer for macOS.**  
+Pin a reference image, PDF, note, or plain-text file above your workspace in a minimal floating window so you can read side by side without breaking focus.
+
+`v0.1.0` · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
+
+---
+
+## Features
+
+- **Flexible Entry & Top Drag-and-Drop Pill**: Open files from the Dock, menu bar, or the status bar pin menu. Dragging supported files in Finder or on the Desktop reveals a translucent drop pill right beneath the menu bar for instant single or batch pinned opening (can be toggled off in menus).
+- **Independent Multi-Window Reading**: Keep multiple reference documents open at once—each window manages its own zoom level, scroll position, pin-on-top state, Follow Across Spaces, and opacity (`30%–100%`). Re-opening the same file focuses its existing window.
+- **Minimal, Distraction-Free Titlebar**: Automatically softens when unfocused, with an optional per-window **Auto-Hide Titlebar** mode that overlays on top hover without shifting content height.
+- **Manual Reload**: Reads a snapshot on open; reload manually after external edits while preserving reading position whenever possible. Closing all windows keeps TopReader ready in the background.
+
+### Supported Formats
+
+| Format | Extensions | Reading Experience |
+| --- | --- | --- |
+| **Images** | `.png`, `.jpg`, `.jpeg`, `.heic` | Large images fit to window, small images center at `100%`; pinch/menu zoom, drag to pan, double-click Fit / `100%` toggle, EXIF orientation support, and adaptive transparency checkerboard |
+| **PDF** | `.pdf` | Native PDFKit with fit-to-width, continuous scrolling, paging, zoom, text selection & copy, outline/anchor navigation, and default-browser external links; clear notice for encrypted PDFs |
+| **Plain Text** | `.txt` | Native read-only view with word wrap, light/dark adaptation, font scaling, and in-page Find; auto-detects UTF-8 (with BOM), UTF-16, GB18030, etc., and rejects binary files |
+| **Markdown** | `.md`, `.markdown` | Fully offline rendering for headings, lists, task lists, blockquotes, GFM tables, code blocks, and basic inline HTML, with in-page `#anchor` jumps and one-click toggle to Raw Source |
+
+> On macOS 15.4+, the top drop pill inspects pasteboard metadata before appearing—dragging folders, archives, or unsupported code files won't pop it up. macOS 14.0–15.3 falls back to validating on drop.
+
+## Download & Install
+
+Download the latest pre-release (`DMG`, `ZIP`, and `SHA256SUMS`) from **[GitHub Releases](https://github.com/TastelessFirework/TopReader/releases)**:
+
+- **DMG**: Open the disk image and drag `TopReader.app` into `Applications`.
+- **ZIP**: Extract and move the complete `TopReader.app` bundle into `/Applications` or `~/Applications`.
+
+> [!NOTE]
+> **Gatekeeper & Permissions**
+> - Pre-releases are ad-hoc signed and not notarized by Apple. If macOS blocks the first launch, go to **System Settings → Privacy & Security → Open Anyway** and confirm (see [Apple's guide](https://support.apple.com/en-us/102445)).
+> - TopReader requests **no** network, screen recording, accessibility, or persistent folder permissions—just launch and pick the files you want to pin.
+
+## Privacy & Security
+
+TopReader runs completely offline with no accounts, ads, telemetry, or auto-updater.
+
+| Permission / Capability | Status & Details |
+| --- | --- |
+| App Sandbox | Enabled (`com.apple.security.app-sandbox`) |
+| File Access | Read-only access limited strictly to user-selected files (`com.apple.security.files.user-selected.read-only`); released as soon as a window closes |
+| Network | No network entitlement; Markdown previews render offline without fetching remote images or scripts |
+| Screen Recording / Accessibility / Persistent Bookmarks | None requested |
+
+## Update & Uninstall
+
+- **Update**: Quit TopReader, replace `TopReader.app` with the new version, and reopen.
+- **Uninstall**: Quit the app and move `TopReader.app` to Trash. Only lightweight preference toggles are stored in user defaults—no local database or cache files are left behind.
+
+## Build from Source
+
+Requirements: Apple Command Line Tools or Xcode with **Swift 6+** (only external dependency: `swiftlang/swift-markdown` `0.7.3` for offline Markdown parsing).
+
+```bash
+make test      # Run all TopReaderCore unit tests
+make app       # Release build producing an ad-hoc signed build/TopReader.app
+make smoke     # Run document loading and error-handling smoke tests
+make install   # Build and install to ~/Applications (override with INSTALL_DIR)
+make package   # Create arm64 DMG, ZIP, and SHA256SUMS in dist/
+```
+
+Launch after installing:
+
+```bash
+open ~/Applications/TopReader.app
+```
+
+<details>
+<summary>Additional build notes & project structure</summary>
+
+- **Xcode**: Open `TopReader.xcodeproj` and run the `TopReader` scheme directly.
+- **First build**: SwiftPM fetches the pinned `swift-markdown` package on first build; Markdown rendering at runtime is completely offline.
+- **Architecture**: `make app` compiles for the host architecture; `make package` requires `arm64` (no Intel or Universal builds yet).
+
+| Path | Responsibility |
+| --- | --- |
+| `Packages/TopReaderCore` | Pure-Swift core package (format detection, encoding fallback, offline Markdown HTML renderer, window layout math & unit tests) |
+| `TopReader/App` | App entry point, main menu, status bar menu, open coordinator & global file drag monitor |
+| `TopReader/Window` | Floating `NSPanel`, minimal titlebar, multi-window manager & top drag-and-drop pill |
+| `TopReader/Session` | Sandboxed read-only file handle, async document loader & reload snapshot management |
+| `TopReader/Readers` | Native AppKit viewers for Images, PDF, TXT, and Markdown |
+| `TopReader/Resources` | App icon, `Info.plist`, and App Sandbox entitlements |
+| `Scripts/` | Local build, smoke-test, and release packaging scripts |
+
+</details>
+
+## License
+
+Released under the [MIT License](LICENSE), `Copyright (c) 2026 Eric`. A copy of the license is bundled inside the app.

@@ -1,0 +1,42 @@
+# SwiftPM, Xcode, and generated application/release artifacts
+.build/
+.swiftpm/
+/build/
+/dist/
+/DerivedData/
+*.app/
+*.dSYM/
+*.zip
+*.dmg
+*.pkg
+
+# macOS and editor state
+*.xcuserstate
+xcuserdata/
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Credentials, signing material, and local tooling
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.cer
+*.mobileprovision
+*.provisionprofile
+/.aws/
+/.agents/
+/.codex/
+
+# Local design, architecture, status, and agent guidelines
+/DESIGN.md
+/TECH.md
+/STATUS.md
+/AGENTS.md
