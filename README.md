@@ -7,9 +7,9 @@
 **轻量、纯本地的 macOS 置顶文件阅读器。**  
 选一份参考图、PDF、笔记或纯文本，以极简置顶浮窗固定在工作窗口上方，随时对照查阅，不打断手头任务。
 
-[公开预览版 v0.1.0](https://github.com/TastelessFirework/TopReader/releases/tag/v0.1.0) · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
+[公开预览版 v0.1.1](https://github.com/TastelessFirework/TopReader/releases/tag/v0.1.1) · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
 
-> 当前源码会记住标题栏设置，支持拖动图片移动窗口，并改进了错误提示和 Markdown 排版。这些更新尚未发布，可[从源码构建](#从源码构建)体验。下载版的功能见 [v0.1.0 发行说明](RELEASE_NOTES_v0.1.0.md)。
+> [v0.1.1 更新说明](RELEASE_NOTES_v0.1.1.md) · 新窗口会记住上次的标题栏设置。现在可以拖动图片移动整个窗口，Markdown 排版和文件打开失败提示也有改进。
 
 ---
 

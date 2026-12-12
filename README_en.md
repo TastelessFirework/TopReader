@@ -7,9 +7,9 @@
 **A lightweight, local-only always-on-top file viewer for macOS.**  
 Pin a reference image, PDF, note, or plain-text file above your workspace in a minimal floating window so you can read side by side without breaking focus.
 
-[Public preview v0.1.0](https://github.com/TastelessFirework/TopReader/releases/tag/v0.1.0) · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
+[Public preview v0.1.1](https://github.com/TastelessFirework/TopReader/releases/tag/v0.1.1) · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
 
-> The current source remembers your titlebar preference, lets you drag an image to move its window, and improves file error messages and Markdown layout. [Build from source](#build-from-source) to try these unreleased changes. See the [v0.1.0 release notes (Chinese)](RELEASE_NOTES_v0.1.0.md) for the downloadable preview.
+> [v0.1.1 release notes (Chinese)](RELEASE_NOTES_v0.1.1.md) · New windows remember your titlebar preference. You can now drag an image to move its window. This release also improves Markdown layout and file error messages.
 
 ---
 
