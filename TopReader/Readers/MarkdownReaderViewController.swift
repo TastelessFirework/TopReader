@@ -29,11 +29,29 @@ final class MarkdownReaderViewController: NSViewController, DocumentReaderViewCo
         renderedReader.textView.isRichText = true
         renderedReader.textView.isAutomaticLinkDetectionEnabled = false
         renderedReader.textView.delegate = self
-        renderedReader.textView.textContainerInset = CGSize(width: 16, height: 14)
+        renderedReader.textView.textContainer?.lineFragmentPadding = 0
+        renderedReader.textView.linkTextAttributes = [
+            .foregroundColor: NSColor.systemBlue,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .cursor: NSCursor.pointingHand
+        ]
         renderedReader.scroll.allowsMagnification = true
         renderedReader.scroll.minMagnification = 0.6
         renderedReader.scroll.maxMagnification = 2.5
         render()
+    }
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        let text = renderedReader.textView
+        let width = text.bounds.width
+        guard width > 0 else { return }
+        // Keep a comfortable measure on large screens and recover space in a narrow panel.
+        let gutter = min(36, max(16, floor(width * 0.045)))
+        let inset = CGSize(width: max(gutter, (width - 800) / 2), height: min(44, gutter + 10))
+        if text.textContainerInset != inset {
+            text.textContainerInset = inset
+        }
     }
 
     func toggleMode() {
@@ -169,45 +187,5 @@ final class MarkdownReaderViewController: NSViewController, DocumentReaderViewCo
             NSWorkspace.shared.open(external)
         }
         return true
-    }
-}
-
-@MainActor
-private struct NativeMarkdownPreview {
-    static let anchorScheme = "topreader-preview"
-    let content: NSAttributedString
-    let anchors: [String: Int]
-
-    init(html: String) throws {
-        // The Core renderer supplies sanitized, self-contained HTML. Absolute internal links
-        // preserve heading locations and fragment links through AppKit's attributed-text import.
-        let prepared = html
-            .replacingOccurrences(of: #"(<h[1-6] id="([^"]+)">)"#,
-                                  with: #"$1<a href="topreader-preview://heading/$2">&#x2063;</a>"#,
-                                  options: .regularExpression)
-            .replacingOccurrences(of: ##"href="#([^"]*)""##,
-                                  with: ##"href="topreader-preview://jump/#$1""##,
-                                  options: .regularExpression)
-            .replacingOccurrences(of: "<details>", with: "<details open>")
-            .replacingOccurrences(of: #"<input type="checkbox" disabled checked>"#, with: "☑ ")
-            .replacingOccurrences(of: #"<input type="checkbox" disabled>"#, with: "☐ ")
-
-        let imported = try NSMutableAttributedString(data: Data(prepared.utf8), options: [
-            .documentType: NSAttributedString.DocumentType.html,
-            .characterEncoding: String.Encoding.utf8.rawValue
-        ], documentAttributes: nil)
-        let range = NSRange(location: 0, length: imported.length)
-        var offsets: [String: Int] = [:]
-        var markers: [NSRange] = []
-        imported.enumerateAttribute(.link, in: range) { link, range, _ in
-            guard let url = link as? URL, url.scheme == Self.anchorScheme, url.host == "heading",
-                  let id = url.pathComponents.last else { return }
-            offsets[id] = range.location - markers.count
-            markers.append(range)
-        }
-        imported.addAttribute(.foregroundColor, value: NSColor.labelColor, range: range)
-        for marker in markers.reversed() { imported.deleteCharacters(in: marker) }
-        anchors = offsets
-        content = imported
     }
 }

@@ -39,6 +39,7 @@ struct MarkdownHTMLRendererTests {
         ![Embedded](data:image/png;base64,AAAA)
         ![Remote](https://example.com/a.png)
         ![Local](./a.png)
+        ![](https://example.com/empty.png)
         [Invalid](javascript:alert%281%29) [Site](https://example.com)
         """)
         #expect(html.contains("Content-Security-Policy"))
@@ -49,8 +50,9 @@ struct MarkdownHTMLRendererTests {
         #expect(!html.contains("src=\"https:"))
         #expect(!html.contains("href=\"javascript:"))
         #expect(html.contains("src=\"data:image/png;base64,AAAA\""))
-        #expect(html.contains(">Remote</span>"))
-        #expect(html.contains(">Local</span>"))
+        #expect(html.contains(">图片无法离线显示（Remote）</span>"))
+        #expect(html.contains(">图片无法离线显示（Local）</span>"))
+        #expect(html.contains(">图片无法离线显示</span>"))
         #expect(html.contains("href=\"https://example.com\""))
     }
 }

@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import CoreText
 import Foundation
@@ -74,6 +75,7 @@ struct DocumentSmoke {
         try require(string == "中文", "GB18030 解码")
         guard case let .markdown(source, html) = try load(markdown) else { throw Failure("Markdown 加载") }
         try require(source.hasPrefix("# TopReader") && html.contains("<table>") && html.contains("href=\"#details\""), "Markdown 内容")
+        try checkMarkdownPreview(html)
         let alias = fixtures.appendingPathComponent("Notes-Link.txt")
         if !FileManager.default.fileExists(atPath: alias.path) {
             try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: text)
@@ -129,6 +131,61 @@ struct DocumentSmoke {
         session.close()
         try require(session.content == nil && session.isClosed, "关闭后释放快照")
         print("PASS atomic reload, old snapshot on reload failure, idempotent session close")
+    }
+
+    @MainActor
+    private static func checkMarkdownPreview(_ html: String) throws {
+        let preview = try NativeMarkdownPreview(html: html)
+        let storage = NSTextStorage(attributedString: preview.content)
+        let text = storage.string as NSString
+        func style(at word: String) throws -> NSParagraphStyle {
+            let index = text.range(of: word).location
+            guard index != NSNotFound,
+                  let style = storage.attribute(.paragraphStyle, at: index, effectiveRange: nil) as? NSParagraphStyle
+            else { throw Failure("Markdown 缺少段落 \(word)") }
+            return style
+        }
+        try require(text.contains("\t☑\tMarkdown 渲染") && text.contains("\t☐\t切换源文"), "任务列表只显示一个勾选框")
+        try require(preview.anchors["details"] == text.range(of: "Details").location, "任务列表后的锚点偏移")
+        let right = try style(at: "示例")
+        guard let rule = try style(at: "TopReader").textBlocks.first,
+              let cell = right.textBlocks.last as? NSTextTableBlock else { throw Failure("Markdown 标题线或表格缺失") }
+        try require(rule.width(for: .border, edge: .maxY) > 0 && right.alignment == .right, "标题线与表格右对齐")
+
+        let layout = NSLayoutManager()
+        let container = NSTextContainer()
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        for width in [280.0, 800.0] {
+            container.containerSize = CGSize(width: width, height: .greatestFiniteMagnitude)
+            layout.ensureLayout(for: container)
+            let heading = layout.boundsRect(for: rule, at: 0, effectiveRange: nil)
+            let glyph = layout.glyphIndexForCharacter(at: text.range(of: "示例").location)
+            let column = layout.boundsRect(for: cell, at: glyph, effectiveRange: nil)
+            try require(abs(heading.width - width) < 1 && abs(column.maxX - heading.maxX) < 2, "表格随正文宽度调整")
+        }
+
+        let nested = try NativeMarkdownPreview(html: MarkdownHTMLRenderer.render("""
+        # 标题 🌙
+
+        > > ```swift
+        > > let x = "<tag>"
+        > >
+        > >     print(x)
+        > > ```
+
+        ---
+
+        ## 标题
+        """))
+        let body = nested.content.string as NSString
+        let code = body.range(of: "let x = \"<tag>\"\n\n    print(x)")
+        try require(code.location != NSNotFound, "嵌套引用的代码缩进与空行")
+        let paragraph = nested.content.attribute(.paragraphStyle, at: code.location, effectiveRange: nil) as? NSParagraphStyle
+        try require(paragraph?.textBlocks.count == 3, "两级引用与代码块")
+        try require(nested.anchors["标题-1"] == body.range(of: "标题", options: .backwards).location, "重复中文标题锚点")
+        print("PASS Markdown typography, task lists, responsive tables, nested code, heading anchors")
     }
 
     private static func load(_ url: URL, kind: DocumentKind? = nil) throws -> LoadedDocumentContent {

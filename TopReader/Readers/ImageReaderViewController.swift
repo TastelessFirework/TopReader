@@ -111,6 +111,12 @@ private final class ImageScrollView: NSScrollView {
 }
 
 private final class CenteringClipView: NSClipView {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+
     override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
         var bounds = super.constrainBoundsRect(proposedBounds)
         guard let document = documentView?.frame else { return bounds }
@@ -124,8 +130,6 @@ private final class ImageCanvas: NSView {
     weak var scrollView: NSScrollView?
     var doubleClick: (() -> Void)?
     private var image: CGImage
-    private var dragOrigin: CGPoint?
-    private var dragViewport: CGPoint?
 
     init(image: CGImage) {
         self.image = image
@@ -177,26 +181,13 @@ private final class ImageCanvas: NSView {
         needsDisplay = true
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2 {
             doubleClick?()
-            return
+        } else {
+            window?.performDrag(with: event)
         }
-        dragOrigin = event.locationInWindow
-        dragViewport = scrollView?.contentView.bounds.origin
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let scrollView, let start = dragOrigin, let origin = dragViewport else { return }
-        let delta = event.locationInWindow
-        let scale = scrollView.magnification
-        scrollView.contentView.scroll(to: CGPoint(x: origin.x - (delta.x - start.x) / scale,
-                                                  y: origin.y - (delta.y - start.y) / scale))
-        scrollView.reflectScrolledClipView(scrollView.contentView)
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        dragOrigin = nil
-        dragViewport = nil
     }
 }

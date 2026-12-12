@@ -7,7 +7,9 @@
 **A lightweight, local-only always-on-top file viewer for macOS.**  
 Pin a reference image, PDF, note, or plain-text file above your workspace in a minimal floating window so you can read side by side without breaking focus.
 
-`v0.1.0` · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
+[Public preview v0.1.0](https://github.com/TastelessFirework/TopReader/releases/tag/v0.1.0) · `macOS 14+` · `Apple Silicon (arm64)` · `App Sandbox` · `MIT`
+
+> The current source remembers your titlebar preference, lets you drag an image to move its window, and improves file error messages and Markdown layout. [Build from source](#build-from-source) to try these unreleased changes. See the [v0.1.0 release notes (Chinese)](RELEASE_NOTES_v0.1.0.md) for the downloadable preview.
 
 ---
 
@@ -15,17 +17,18 @@ Pin a reference image, PDF, note, or plain-text file above your workspace in a m
 
 - **Flexible Entry & Top Drag-and-Drop Pill**: Open files from the Dock, menu bar, or the status bar pin menu. Dragging supported files in Finder or on the Desktop reveals a translucent drop pill right beneath the menu bar for instant single or batch pinned opening (can be toggled off in menus).
 - **Independent Multi-Window Reading**: Keep multiple reference documents open at once—each window manages its own zoom level, scroll position, pin-on-top state, Follow Across Spaces, and opacity (`30%–100%`). Re-opening the same file focuses its existing window.
-- **Minimal, Distraction-Free Titlebar**: Automatically softens when unfocused, with an optional per-window **Auto-Hide Titlebar** mode that overlays on top hover without shifting content height.
+- Toggle **Auto-Hide Titlebar** in the View menu or window options. This changes only the current window. New windows use your last choice, even after a restart. Hover at the top to reveal the hidden titlebar.
+- **Open multiple files** even if some are unreadable. A separate panel lists each failed file and the reason. Long names wrap, and longer lists scroll. Click OK or press Return or Esc to dismiss the panel.
 - **Manual Reload**: Reads a snapshot on open; reload manually after external edits while preserving reading position whenever possible. Closing all windows keeps TopReader ready in the background.
 
 ### Supported Formats
 
 | Format | Extensions | Reading Experience |
 | --- | --- | --- |
-| **Images** | `.png`, `.jpg`, `.jpeg`, `.heic` | Large images fit to window, small images center at `100%`; pinch/menu zoom, drag to pan, double-click Fit / `100%` toggle, EXIF orientation support, and adaptive transparency checkerboard |
+| **Images** | `.png`, `.jpg`, `.jpeg`, `.heic` | Large images fit the window, and small images center at `100%`. Drag the image or surrounding space to move the window, and scroll to explore a zoomed image. Supports pinch and menu zoom, a double-click Fit / `100%` toggle, EXIF orientation, and an adaptive transparency checkerboard |
 | **PDF** | `.pdf` | Native PDFKit with fit-to-width, continuous scrolling, paging, zoom, text selection & copy, outline/anchor navigation, and default-browser external links; clear notice for encrypted PDFs |
 | **Plain Text** | `.txt` | Native read-only view with word wrap, light/dark adaptation, font scaling, and in-page Find; auto-detects UTF-8 (with BOM), UTF-16, GB18030, etc., and rejects binary files |
-| **Markdown** | `.md`, `.markdown` | Fully offline rendering for headings, lists, task lists, blockquotes, GFM tables, code blocks, and basic inline HTML, with in-page `#anchor` jumps and one-click toggle to Raw Source |
+| **Markdown** | `.md`, `.markdown` | Offline preview with adaptive margins and a centered reading column on wide screens. Supports headings, lists, checkboxes, nested quotes, striped GFM tables, code blocks, basic inline HTML, and in-page links. Preview and source views each retain their own zoom level and reading position |
 
 > On macOS 15.4+, the top drop pill inspects pasteboard metadata before appearing—dragging folders, archives, or unsupported code files won't pop it up. macOS 14.0–15.3 falls back to validating on drop.
 
@@ -64,7 +67,7 @@ Requirements: Apple Command Line Tools or Xcode with **Swift 6+** (only external
 ```bash
 make test      # Run all TopReaderCore unit tests
 make app       # Release build producing an ad-hoc signed build/TopReader.app
-make smoke     # Run document loading and error-handling smoke tests
+make smoke     # Check document loading, native Markdown layout, and error handling
 make install   # Build and install to ~/Applications (override with INSTALL_DIR)
 make package   # Create arm64 DMG, ZIP, and SHA256SUMS in dist/
 ```

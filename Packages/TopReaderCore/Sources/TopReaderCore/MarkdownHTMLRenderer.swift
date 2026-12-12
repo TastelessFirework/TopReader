@@ -123,8 +123,8 @@ private struct HTMLRenderer {
         if let source = image.source, isEmbeddedImage(source) {
             return "<img src=\"\(escape(source))\" alt=\"\(escape(alt))\">"
         }
-        let label = alt.isEmpty ? "图片无法离线显示" : alt
-        return "<span class=\"image-placeholder\" title=\"图片无法离线显示\">\(escape(label))</span>"
+        let label = alt.isEmpty ? "图片无法离线显示" : "图片无法离线显示（\(alt)）"
+        return "<span class=\"image-placeholder\">\(escape(label))</span>"
     }
 
     private func isEmbeddedImage(_ source: String) -> Bool {

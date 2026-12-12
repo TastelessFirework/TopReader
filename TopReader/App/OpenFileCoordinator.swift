@@ -6,7 +6,7 @@ final class OpenFileCoordinator: NSObject, NSOpenSavePanelDelegate, NSWindowDele
     private let windows: WindowManager
     private var openPanel: NSOpenPanel?
     private var errors: [DocumentError] = []
-    private var errorAlert: NSAlert?
+    private var errorPanel: OpenFailurePanel?
 
     init(windows: WindowManager) {
         self.windows = windows
@@ -88,44 +88,88 @@ final class OpenFileCoordinator: NSObject, NSOpenSavePanelDelegate, NSWindowDele
     }
 
     private func showErrorsIfPossible() {
-        guard openPanel == nil, errorAlert == nil, !errors.isEmpty else { return }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = errors.count == 1 ? "无法打开文件" : "部分文件无法打开"
-        let message = errors.map { "\($0.fileName)：\($0.reason)" }.joined(separator: "\n")
-        let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 360, height: min(160, max(34, errors.count * 24))))
-        let text = NSTextView(frame: scroll.bounds)
-        text.isEditable = false
-        text.isSelectable = true
-        text.isVerticallyResizable = true
-        text.autoresizingMask = [.width]
-        text.textContainer?.widthTracksTextView = true
-        text.drawsBackground = false
-        text.textContainerInset = CGSize(width: 4, height: 4)
-        text.textColor = .labelColor
-        text.font = .systemFont(ofSize: NSFont.systemFontSize)
-        text.string = message
-        scroll.documentView = text
-        scroll.hasVerticalScroller = true
-        alert.accessoryView = scroll
-        let button = alert.addButton(withTitle: "好")
-        let window = alert.window
-        window.isReleasedWhenClosed = false
-        window.delegate = self
-        window.level = .floating
-        button.target = self
-        button.action = #selector(dismissError)
-        errorAlert = alert
+        guard openPanel == nil, errorPanel == nil, !errors.isEmpty else { return }
+        let panel = OpenFailurePanel(errors: errors)
+        panel.delegate = self
+        let screen = windows.activeVisibleFrame
+        panel.setFrameOrigin(CGPoint(x: screen.midX - panel.frame.width / 2,
+                                     y: screen.midY - panel.frame.height / 2))
+        errorPanel = panel
         errors.removeAll()
         NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        panel.makeKeyAndOrderFront(nil)
     }
-
-    @objc private func dismissError() { errorAlert?.window.close() }
 
     func windowWillClose(_ notification: Notification) {
-        guard notification.object as? NSWindow === errorAlert?.window else { return }
-        errorAlert = nil
+        guard notification.object as? NSWindow === errorPanel else { return }
+        errorPanel = nil
         Task { [weak self] in self?.showErrorsIfPossible() }
     }
+}
+
+private final class OpenFailurePanel: NSPanel {
+    init(errors: [DocumentError]) {
+        let detailsWidth: CGFloat = 360
+        let maxDetailsHeight: CGFloat = 220
+        let inset: CGFloat = 8
+        super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        title = errors.count == 1 ? "无法打开文件" : "有 \(errors.count) 个文件无法打开"
+        level = .modalPanel
+        hidesOnDeactivate = true
+        isReleasedWhenClosed = false
+        standardWindowButton(.miniaturizeButton)?.isHidden = true
+        standardWindowButton(.zoomButton)?.isHidden = true
+
+        let details = NSTextView(frame: CGRect(x: 0, y: 0, width: detailsWidth, height: maxDetailsHeight))
+        details.isEditable = false
+        details.isSelectable = true
+        details.drawsBackground = false
+        details.textContainerInset = CGSize(width: inset, height: 0)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.paragraphSpacing = 6
+        details.textStorage?.setAttributedString(NSAttributedString(
+            string: errors.map(\.localizedDescription).joined(separator: "\n"),
+            attributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize),
+                         .foregroundColor: NSColor.labelColor, .paragraphStyle: paragraph]
+        ))
+
+        var textHeight = maxDetailsHeight
+        if let layout = details.layoutManager, let container = details.textContainer {
+            container.containerSize = CGSize(width: detailsWidth - 2 * inset, height: .greatestFiniteMagnitude)
+            layout.ensureLayout(for: container)
+            textHeight = ceil(layout.usedRect(for: container).maxY)
+        }
+        details.setFrameSize(CGSize(width: detailsWidth, height: textHeight))
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.scrollerStyle = .overlay
+        scroll.hasVerticalScroller = textHeight > maxDetailsHeight
+        scroll.documentView = details
+
+        let button = NSButton(title: "好", target: self, action: #selector(performClose(_:)))
+        button.keyEquivalent = "\r"
+
+        let content = NSView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        button.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(scroll)
+        content.addSubview(button)
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.widthAnchor.constraint(equalToConstant: detailsWidth),
+            scroll.heightAnchor.constraint(equalToConstant: min(textHeight, maxDetailsHeight)),
+            button.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 16),
+            button.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            button.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 80)
+        ])
+        contentView = content
+        setContentSize(content.fittingSize)
+        defaultButtonCell = button.cell as? NSButtonCell
+        initialFirstResponder = button
+    }
+
+    override func cancelOperation(_ sender: Any?) { performClose(sender) }
 }

@@ -2,6 +2,8 @@ import AppKit
 import TopReaderCore
 
 final class FloatingWindowController: NSWindowController, NSWindowDelegate, NSPopoverDelegate {
+    private static let titlebarAutoHideDefaultsKey = "autoHidesTitlebar"
+
     let session: DocumentSession
     var onFocus: (() -> Void)?
     var onClose: (() -> Void)?
@@ -9,6 +11,7 @@ final class FloatingWindowController: NSWindowController, NSWindowDelegate, NSPo
 
     private let reader: any DocumentReaderViewController
     private let titlebar: MinimalTitlebarView
+    private let defaults: UserDefaults
     private let notice = NSTextField(wrappingLabelWithString: "")
     private var noticeContainer: NSVisualEffectView!
     private let options = NSPopover()
@@ -30,8 +33,9 @@ final class FloatingWindowController: NSWindowController, NSWindowDelegate, NSPo
     var isPDF: Bool { session.kind == .pdf }
     var hasPDFOutline: Bool { (reader as? PDFReaderViewController)?.hasOutline == true }
 
-    init(session: DocumentSession, content: LoadedDocumentContent, frame: CGRect) {
+    init(session: DocumentSession, content: LoadedDocumentContent, frame: CGRect, defaults: UserDefaults = .standard) {
         self.session = session
+        self.defaults = defaults
         switch content {
         case let .image(image): reader = ImageReaderViewController(image: image)
         case let .pdf(pdf): reader = PDFReaderViewController(document: pdf)
@@ -48,6 +52,7 @@ final class FloatingWindowController: NSWindowController, NSWindowDelegate, NSPo
         NSApp.addWindowsItem(panel, title: panel.title, filename: false)
         installContent(in: panel)
         configureOptions()
+        applyTitlebarAutoHide(defaults.bool(forKey: Self.titlebarAutoHideDefaultsKey))
         applyWindowState()
         if let markdown = reader as? MarkdownReaderViewController {
             markdown.onModeChanged = { [weak self, weak markdown] isSource in
@@ -183,9 +188,15 @@ final class FloatingWindowController: NSWindowController, NSWindowDelegate, NSPo
     }
 
     @objc func toggleTitlebarAutoHide() {
-        titlebar.autoHides.toggle()
-        titlebarSwitch.state = autoHidesTitlebar ? .on : .off
-        readerTop?.constant = autoHidesTitlebar ? 0 : MinimalTitlebarView.height
+        let enabled = !autoHidesTitlebar
+        defaults.set(enabled, forKey: Self.titlebarAutoHideDefaultsKey)
+        applyTitlebarAutoHide(enabled)
+    }
+
+    private func applyTitlebarAutoHide(_ enabled: Bool) {
+        titlebar.autoHides = enabled
+        titlebarSwitch.state = enabled ? .on : .off
+        readerTop?.constant = enabled ? 0 : MinimalTitlebarView.height
     }
 
     func setOpacity(_ value: CGFloat) {
