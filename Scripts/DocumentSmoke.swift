@@ -131,6 +131,174 @@ struct DocumentSmoke {
         session.close()
         try require(session.content == nil && session.isClosed, "关闭后释放快照")
         print("PASS atomic reload, old snapshot on reload failure, idempotent session close")
+        try checkImageViewport()
+    }
+
+    @MainActor
+    private static func checkImageViewport() throws {
+        _ = NSApplication.shared
+        guard let context = CGContext(data: nil, width: 800, height: 600, bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+              let image = context.makeImage() else { throw Failure("创建图片缩放测试位图") }
+        let reader = ImageReaderViewController(image: image)
+        guard let scroll = reader.view as? NSScrollView else { throw Failure("图片滚动视图") }
+        let clip = scroll.contentView
+
+        func resize(width: CGFloat, height: CGFloat) {
+            scroll.setFrameSize(CGSize(width: width, height: height))
+            scroll.layoutSubtreeIfNeeded()
+            reader.viewDidLayout()
+        }
+        func near(_ first: CGFloat, _ second: CGFloat) -> Bool { abs(first - second) < 0.001 }
+        func topLeft() -> CGPoint {
+            CGPoint(x: clip.bounds.minX, y: clip.isFlipped ? clip.bounds.minY : clip.bounds.maxY)
+        }
+        func samePoint(_ first: CGPoint, _ second: CGPoint) -> Bool {
+            near(first.x, second.x) && near(first.y, second.y)
+        }
+        func wheel(_ delta: Int32, control: Bool) throws -> NSEvent {
+            guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
+                                   wheel1: delta, wheel2: 0, wheel3: 0) else { throw Failure("构造滚轮事件") }
+            cg.flags = control ? .maskControl : []
+            cg.location = CGPoint(x: 160, y: -150)
+            guard let event = NSEvent(cgEvent: cg) else { throw Failure("转换滚轮事件") }
+            return event
+        }
+
+        resize(width: 800, height: 600)
+        try require(near(scroll.magnification, 1), "图片初始适应")
+        let initialOrigin = topLeft()
+        resize(width: 600, height: 400)
+        try require(near(scroll.magnification, 1) && samePoint(topLeft(), initialOrigin), "缩窗保留尺寸和位置")
+        resize(width: 1000, height: 500)
+        try require(near(scroll.magnification, 1) && samePoint(topLeft(), initialOrigin), "仅宽度超过图片时保留尺寸和位置")
+        resize(width: 1000, height: 750)
+        try require(near(scroll.magnification, 1.25), "双轴有余量时等比放大")
+        resize(width: 600, height: 400)
+        try require(near(scroll.magnification, 1.25), "缩窗保留自动放大的倍率")
+        clip.scroll(to: CGPoint(x: 120, y: 100))
+        let scrolledOrigin = topLeft()
+        resize(width: 500, height: 350)
+        try require(samePoint(topLeft(), scrolledOrigin), "缩窗保留已滚动的局部位置")
+
+        let up = try wheel(-1, control: true)
+        let anchor = clip.convert(up.locationInWindow, from: nil)
+        scroll.scrollWheel(with: up)
+        try require(near(scroll.magnification, 1.5), "Ctrl + 滚轮放大")
+        try require(samePoint(clip.convert(up.locationInWindow, from: nil), anchor), "滚轮缩放保留指针下的图像坐标")
+        scroll.scrollWheel(with: try wheel(1, control: true))
+        try require(near(scroll.magnification, 1.25), "Ctrl + 滚轮缩小")
+        scroll.scrollWheel(with: try wheel(1, control: false))
+        try require(near(scroll.magnification, 1.25), "普通滚轮保持倍率")
+
+        reader.resetZoom()
+        try require(near(scroll.magnification, 350.0 / 600), "重置缩放")
+        let centeredOrigin = topLeft()
+        resize(width: 400, height: 300)
+        try require(samePoint(topLeft(), centeredOrigin), "裁切带留白图片时保留原相对位置")
+        resize(width: 1200, height: 900)
+        reader.resetZoom()
+        try require(near(scroll.magnification, 1), "小图重置为原始尺寸")
+        resize(width: 1100, height: 800)
+        try require(near(scroll.magnification, 1), "缩窗仍有余量时保持倍率")
+        resize(width: 400, height: 300)
+        reader.resetZoom()
+        resize(width: 500, height: 300)
+        guard let doubleClick = NSEvent.mouseEvent(with: .leftMouseDown, location: CGPoint(x: 100, y: 100),
+                                                   modifierFlags: [], timestamp: 0, windowNumber: 0,
+                                                   context: nil, eventNumber: 1, clickCount: 2, pressure: 1)
+        else { throw Failure("构造双击事件") }
+        scroll.documentView?.mouseDown(with: doubleClick)
+        try require(near(scroll.magnification, 1), "单轴扩大后双击切换原始尺寸")
+        scroll.documentView?.mouseDown(with: doubleClick)
+        try require(near(scroll.magnification, 0.5), "再次双击适应窗口")
+
+        // Use a real, undisplayed window to test the screen-coordinate geometry.
+        let window = NSWindow(contentRect: CGRect(x: 100, y: 100, width: 500, height: 350),
+                              styleMask: [.borderless, .resizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentViewController = reader
+        func resizeWindow(to frame: CGRect) {
+            window.setFrame(frame, display: false)
+            window.contentView?.layoutSubtreeIfNeeded()
+            reader.viewDidLayout()
+        }
+        func screenOrigin() -> CGPoint {
+            window.convertPoint(toScreen: clip.convert(.zero, to: nil))
+        }
+        resizeWindow(to: CGRect(x: 100, y: 100, width: 500, height: 350))
+        reader.zoomIn()
+        reader.zoomIn()
+        clip.scroll(to: CGPoint(x: 50, y: 60))
+        let originalScale = scroll.magnification
+        let originalScreenOrigin = screenOrigin()
+        scroll.viewWillStartLiveResize()
+        resizeWindow(to: CGRect(x: 160, y: 100, width: 440, height: 350))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "拖动窗口左边保持图片屏幕位置")
+        resizeWindow(to: CGRect(x: 160, y: 100, width: 440, height: 300))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "拖动窗口上边保持图片屏幕位置")
+        resizeWindow(to: CGRect(x: 160, y: 150, width: 440, height: 250))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "拖动窗口下边保持图片屏幕位置")
+        resizeWindow(to: CGRect(x: 160, y: 150, width: 400, height: 250))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "拖动窗口右边保持图片屏幕位置")
+        resizeWindow(to: CGRect(x: 120, y: 150, width: 440, height: 250))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "向左扩大窗口保持图片屏幕位置")
+        resizeWindow(to: CGRect(x: 120, y: 150, width: 440, height: 300))
+        try require(samePoint(screenOrigin(), originalScreenOrigin), "向上扩大窗口保持图片屏幕位置")
+        try require(near(scroll.magnification, originalScale), "四边裁切保留倍率")
+        scroll.viewDidEndLiveResize()
+        window.setFrameOrigin(CGPoint(x: 200, y: 180))
+        try require(samePoint(screenOrigin(), CGPoint(x: originalScreenOrigin.x + 80, y: originalScreenOrigin.y + 30)),
+                    "拖动整个窗口时图片随窗口移动")
+        scroll.viewWillStartLiveResize()
+        resizeWindow(to: CGRect(x: 200, y: 180, width: 1000, height: 750))
+        try require(near(scroll.magnification, 1.25), "实时调整中双轴有余量时等比放大")
+        let enlargedOrigin = screenOrigin()
+        scroll.viewDidEndLiveResize()
+        try require(samePoint(screenOrigin(), enlargedOrigin), "自动放大结束时保持图片新位置")
+        guard let enter = NSEvent.enterExitEvent(with: .mouseEntered, location: .zero, modifierFlags: [],
+                                                 timestamp: 0, windowNumber: 0, context: nil,
+                                                 eventNumber: 1, trackingNumber: 1, userData: nil),
+              let exit = NSEvent.enterExitEvent(with: .mouseExited, location: .zero, modifierFlags: [],
+                                                timestamp: 0, windowNumber: 0, context: nil,
+                                                eventNumber: 2, trackingNumber: 1, userData: nil)
+        else { throw Failure("构造鼠标进入和离开事件") }
+        let scrollers = scroll.subviews.compactMap { $0 as? NSScroller }
+        guard let horizontal = scrollers.first(where: { $0.frame.width > $0.frame.height }),
+              let vertical = scrollers.first(where: { $0.frame.height > $0.frame.width })
+        else { throw Failure("横向与竖向滚动条") }
+        scroll.mouseEntered(with: enter)
+        try require(horizontal.isHidden && vertical.isHidden, "图片完整显示时悬停隐藏滚动条")
+        resizeWindow(to: CGRect(x: 200, y: 180, width: 500, height: 350))
+        scroll.mouseExited(with: exit)
+        let beforeHover = clip.bounds
+        scroll.mouseEntered(with: enter)
+        try require(!horizontal.isHidden && !vertical.isHidden, "悬停显示两个滚动条")
+        try require(clip.bounds == beforeHover, "显示滚动条不改变图片的视口")
+        try require(horizontal.knobProportion < 1 && vertical.knobProportion < 1, "滚动条滑块比例随视口变化")
+        let horizontalPoint = scroll.convert(CGPoint(x: horizontal.frame.midX, y: horizontal.frame.midY), to: scroll.superview)
+        let verticalPoint = scroll.convert(CGPoint(x: vertical.frame.midX, y: vertical.frame.midY), to: scroll.superview)
+        let horizontalHit = scroll.hitTest(horizontalPoint)
+        let verticalHit = scroll.hitTest(verticalPoint)
+        try require(horizontalHit === horizontal && verticalHit === vertical, "鼠标命中叠放的两条滚动条")
+        horizontal.doubleValue = 0.5
+        _ = horizontal.sendAction(horizontal.action, to: horizontal.target)
+        try require(near(clip.bounds.minX, clip.documentRect.midX - clip.bounds.width / 2), "横向滚动条可操作")
+        vertical.doubleValue = 0.5
+        _ = vertical.sendAction(vertical.action, to: vertical.target)
+        try require(near(clip.bounds.minY, clip.documentRect.midY - clip.bounds.height / 2), "竖向滚动条可操作")
+        let afterScroll = clip.bounds
+        scroll.mouseExited(with: exit)
+        try require(horizontal.isHidden && vertical.isHidden && clip.bounds == afterScroll, "移出后隐藏滚动条且保留视口")
+        resizeWindow(to: CGRect(x: 200, y: 180, width: 1000, height: 350))
+        reader.resetZoom()
+        reader.zoomIn()
+        scroll.mouseEntered(with: enter)
+        try require(horizontal.isHidden && !vertical.isHidden, "单轴可滚动时只显示对应滚动条")
+        print("PASS image resize from all edges, screen and scroll position, Ctrl+wheel zoom, pointer anchor, reset zoom")
+        print("PASS image scrollbar hover visibility, viewport stability, horizontal and vertical scrolling")
     }
 
     @MainActor

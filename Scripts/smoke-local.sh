@@ -23,5 +23,6 @@ xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macos14.0" -swift-vers
     -I "$checkouts/swift-cmark/src/include" -I "$checkouts/swift-cmark/extensions/include" \
     -I "$checkouts/swift-markdown/Sources/CAtomic/include" \
     "$root"/TopReader/Session/*.swift "$root/TopReader/Readers/NativeMarkdownPreview.swift" \
+    "$root/TopReader/Readers/DocumentReaderViewController.swift" "$root/TopReader/Readers/ImageReaderViewController.swift" \
     "$root/Scripts/DocumentSmoke.swift" "$products/libTopReaderCore.a" -o "$output/document-smoke"
 "$output/document-smoke" "$output/Samples"

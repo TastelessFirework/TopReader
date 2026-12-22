@@ -11,6 +11,8 @@ Pin a reference image, PDF, note, or plain-text file above your workspace in a m
 
 > [v0.1.1 release notes (Chinese)](RELEASE_NOTES_v0.1.1.md) · New windows remember your titlebar preference. You can now drag an image to move its window. This release also improves Markdown layout and file error messages.
 
+> The current source includes image-viewer enhancements for Ctrl + wheel zoom, resizing from all four window edges, and hover-visible scrollbars. These features have passed local hands-on testing and are available when building from source.
+
 ---
 
 ## Features
@@ -25,7 +27,7 @@ Pin a reference image, PDF, note, or plain-text file above your workspace in a m
 
 | Format | Extensions | Reading Experience |
 | --- | --- | --- |
-| **Images** | `.png`, `.jpg`, `.jpeg`, `.heic` | Large images fit the window, and small images center at `100%`. Drag the image or surrounding space to move the window, and scroll to explore a zoomed image. Supports pinch and menu zoom, a double-click Fit / `100%` toggle, EXIF orientation, and an adaptive transparency checkerboard |
+| **Images** | `.png`, `.jpg`, `.jpeg`, `.heic` | Large images initially fit the window, and small images center at `100%`. Hold Ctrl and roll the wheel up to zoom in or down to zoom out around the pointer. Also supports pinch and menu zoom and a double-click Fit / `100%` toggle. Resizing from any window edge retains the image size and screen position. Enlarging the window scales the image up proportionally once both dimensions exceed the displayed image. Drag the image or surrounding space to move the window, and scroll to explore the image. Available horizontal and vertical scrollbars appear while the pointer is over the reading area and disappear on exit. Supports EXIF orientation and an adaptive transparency checkerboard |
 | **PDF** | `.pdf` | Native PDFKit with fit-to-width, continuous scrolling, paging, zoom, text selection & copy, outline/anchor navigation, and default-browser external links; clear notice for encrypted PDFs |
 | **Plain Text** | `.txt` | Native read-only view with word wrap, light/dark adaptation, font scaling, and in-page Find; auto-detects UTF-8 (with BOM), UTF-16, GB18030, etc., and rejects binary files |
 | **Markdown** | `.md`, `.markdown` | Offline preview with adaptive margins and a centered reading column on wide screens. Supports headings, lists, checkboxes, nested quotes, striped GFM tables, code blocks, basic inline HTML, and in-page links. Preview and source views each retain their own zoom level and reading position |
@@ -67,7 +69,7 @@ Requirements: Apple Command Line Tools or Xcode with **Swift 6+** (only external
 ```bash
 make test      # Run all TopReaderCore unit tests
 make app       # Release build producing an ad-hoc signed build/TopReader.app
-make smoke     # Check document loading, native Markdown layout, and error handling
+make smoke     # Check document loading, image zoom, native Markdown layout, and error handling
 make install   # Build and install to ~/Applications (override with INSTALL_DIR)
 make package   # Create arm64 DMG, ZIP, and SHA256SUMS in dist/
 ```
